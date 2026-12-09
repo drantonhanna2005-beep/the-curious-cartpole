@@ -1,0 +1,19 @@
+{
+  "tag": "seed42_lr0.01_hd128_decay200",
+  "seed": 42,
+  "episodes": 500,
+  "lr": 0.01,
+  "hidden_dim": 128,
+  "epsilon_decay": 200.0,
+  "val_interval": 50,
+  "best_episode": 250,
+  "best_val_reward": 500.0,
+  "test_mean": 500.0,
+  "test_std": 0.0,
+  "test_min": 500.0,
+  "test_max": 500.0,
+  "test_perfect": 20,
+  "final_train_mean20": 121.55,
+  "train_time_sec": 150.38163249986246,
+  "checkpoint": "artifacts\\seed_search\\seed42_lr0.01_hd128_decay200.pth"
+}

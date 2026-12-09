@@ -1,0 +1,97 @@
+{
+  "episodes": 60,
+  "seed": 43,
+  "rows": [
+    {
+      "learning_rate": 0.01,
+      "hidden_dim": 64,
+      "final_train_mean20": 24.7,
+      "best_val": 32.8,
+      "test_mean": 32.3,
+      "test_perfect": 0,
+      "train_time_s": 8.9
+    },
+    {
+      "learning_rate": 0.01,
+      "hidden_dim": 128,
+      "final_train_mean20": 25.45,
+      "best_val": 112.8,
+      "test_mean": 99.45,
+      "test_perfect": 0,
+      "train_time_s": 8.6
+    },
+    {
+      "learning_rate": 0.01,
+      "hidden_dim": 256,
+      "final_train_mean20": 26.55,
+      "best_val": 111.0,
+      "test_mean": 122.15,
+      "test_perfect": 0,
+      "train_time_s": 10.6
+    },
+    {
+      "learning_rate": 0.001,
+      "hidden_dim": 64,
+      "final_train_mean20": 31.65,
+      "best_val": 129.4,
+      "test_mean": 170.0,
+      "test_perfect": 0,
+      "train_time_s": 9.0
+    },
+    {
+      "learning_rate": 0.001,
+      "hidden_dim": 128,
+      "final_train_mean20": 25.6,
+      "best_val": 232.2,
+      "test_mean": 219.5,
+      "test_perfect": 0,
+      "train_time_s": 10.1
+    },
+    {
+      "learning_rate": 0.001,
+      "hidden_dim": 256,
+      "final_train_mean20": 36.65,
+      "best_val": 287.2,
+      "test_mean": 248.25,
+      "test_perfect": 0,
+      "train_time_s": 13.9
+    },
+    {
+      "learning_rate": 0.0001,
+      "hidden_dim": 64,
+      "final_train_mean20": 17.85,
+      "best_val": 9.2,
+      "test_mean": 9.25,
+      "test_perfect": 0,
+      "train_time_s": 6.6
+    },
+    {
+      "learning_rate": 0.0001,
+      "hidden_dim": 128,
+      "final_train_mean20": 19.4,
+      "best_val": 9.6,
+      "test_mean": 9.45,
+      "test_perfect": 0,
+      "train_time_s": 6.8
+    },
+    {
+      "learning_rate": 0.0001,
+      "hidden_dim": 256,
+      "final_train_mean20": 37.9,
+      "best_val": 324.2,
+      "test_mean": 380.55,
+      "test_perfect": 4,
+      "train_time_s": 12.9
+    }
+  ],
+  "best": {
+    "learning_rate": 0.0001,
+    "hidden_dim": 256,
+    "final_train_mean20": 37.9,
+    "best_val": 324.2,
+    "test_mean": 380.55,
+    "test_perfect": 4,
+    "train_time_s": 12.9
+  },
+  "note": "Fast verification sweep; the final agent is the separate 500-episode run."
+}

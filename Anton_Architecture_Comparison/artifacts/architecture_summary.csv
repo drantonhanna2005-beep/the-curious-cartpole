@@ -1,0 +1,4 @@
+Rank,Architecture,Layer_Dims,Hidden_Layers,Parameters,Final_Eval_Mean,Final_Eval_Std,Best_Val_Mean,Final_Train_MA20,Avg_Ep_to_195,Solved_195_Rate,Avg_Ep_to_475,Solved_475_Rate,Avg_Train_Time_s,Reward_per_1k_Params
+1,Deep,4 -> 256 -> 128 -> 64 -> 2,3,42562,472.23,39.27,483.33,277.92,295.0,2/3,,0/3,79.24,11.1
+2,Wide,4 -> 512 -> 2,1,3586,309.23,136.41,316.07,140.73,225.5,2/3,,0/3,56.07,86.23
+3,Shallow,4 -> 128 -> 128 -> 2,2,17410,307.72,41.26,347.87,80.5,247.0,2/3,,0/3,50.66,17.67
