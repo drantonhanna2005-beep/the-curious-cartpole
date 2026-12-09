@@ -49,9 +49,9 @@ Best config: lr=0.0001, hidden=256 (test mean 380.6).
 
 | Architecture | CSV params | CSV final eval | Verified mean | Perfect |
 |---|---:|---:|---:|---:|
-| Shallow | 17,410 | 307.72 | 383.60 | 1/10 |
-| Deep | 42,562 | 472.23 | 500.00 | 10/10 |
-| Wide | 3,586 | 309.23 | 500.00 | 10/10 |
+| Shallow | 17,410 | 309.15 | 500.00 | 10/10 |
+| Deep | 42,562 | 499.78 | 500.00 | 10/10 |
+| Wide | 3,586 | 372.10 | 500.00 | 10/10 |
 
 ## Reproducibility notes
 

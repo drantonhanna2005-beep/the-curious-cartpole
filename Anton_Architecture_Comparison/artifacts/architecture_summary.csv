@@ -1,4 +1,4 @@
-Rank,Architecture,Layer_Dims,Hidden_Layers,Parameters,Final_Eval_Mean,Final_Eval_Std,Best_Val_Mean,Final_Train_MA20,Avg_Ep_to_195,Solved_195_Rate,Avg_Ep_to_475,Solved_475_Rate,Avg_Train_Time_s,Reward_per_1k_Params
-1,Deep,4 -> 256 -> 128 -> 64 -> 2,3,42562,472.23,39.27,483.33,277.92,295.0,2/3,,0/3,79.24,11.1
-2,Wide,4 -> 512 -> 2,1,3586,309.23,136.41,316.07,140.73,225.5,2/3,,0/3,56.07,86.23
-3,Shallow,4 -> 128 -> 128 -> 2,2,17410,307.72,41.26,347.87,80.5,247.0,2/3,,0/3,50.66,17.67
+Rank,Architecture,Layer_Dims,Hidden_Layers,Parameters,Selected_Checkpoint_Seed,Selected_Checkpoint_Best_Val,Final_Eval_Mean,Final_Eval_Std,Pooled_Eval_Episode_Mean,Pooled_Eval_Episode_Std,Best_Val_Mean,Final_Train_MA20,Avg_Ep_to_195,Solved_195_Rate,Avg_Ep_to_475,Solved_475_Rate,Avg_Train_Time_s,Reward_per_1k_Params
+1,Deep,4 -> 256 -> 128 -> 64 -> 2,3,42562,42,500.0,499.78,0.31,499.78,1.66,500.0,149.33,231.7,3/3,,0/3,165.31,11.74
+2,Wide,4 -> 512 -> 2,1,3586,123,500.0,372.1,122.5,372.1,141.14,402.17,178.05,271.5,2/3,,0/3,92.13,103.76
+3,Shallow,4 -> 128 -> 128 -> 2,2,17410,123,500.0,309.15,139.43,309.15,142.81,302.07,189.82,274.0,2/3,,0/3,102.43,17.76

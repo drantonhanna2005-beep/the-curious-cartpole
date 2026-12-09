@@ -186,8 +186,8 @@ python -m pytest Anton_Architecture_Comparison/test_architectures.py -q
 | Bellman target & optimization | Miran | 4 | ✅ PASS |
 | Target network & validation | Ali | 13 | ✅ PASS |
 | End-to-end integration | this build | 5 | ✅ PASS |
-| Architecture comparison | Anton | 15 | ✅ PASS |
-| **Total** | | **74** | ✅ **ALL PASS** |
+| Architecture comparison | Anton | 27 | ✅ PASS |
+| **Total** | | **86** | ✅ **ALL PASS** |
 
 Both notebooks (`Abdullah_Stage4`, `Anton_Stage5_Architecture`) execute with
 **0 errors** under `nbclient`, and the saved checkpoints were independently
@@ -235,15 +235,15 @@ learning rate is sane. The **final agent is the separate 500-episode run** above
 
 ![Architecture summary comparison](Anton_Architecture_Comparison/artifacts/architecture_summary_comparison.png)
 
-| Architecture | Layers | Params | Final eval | Best val |
+| Architecture | Layers | Params | Final eval (Seed Mean ± Std) | Best val |
 |---|---|---:|---:|---:|
-| Shallow | 4 → 128 → 128 → 2 | 17,410 | 307.7 | 347.9 |
-| **Deep** | 4 → 256 → 128 → 64 → 2 | 42,562 | **472.2** | **483.3** |
-| Wide | 4 → 512 → 2 | 3,586 | 309.2 | 316.1 |
+| Shallow | 4 → 128 → 128 → 2 | 17,410 | 309.15 ± 139.43 | 302.07 |
+| **Deep** | 4 → 256 → 128 → 64 → 2 | 42,562 | **499.78 ± 0.31** | **500.00** |
+| Wide | 4 → 512 → 2 | 3,586 | 372.10 ± 122.50 | 402.17 |
 
-Deep wins on final performance; Wide is cheapest but less stable.
-Independent re-evaluation of the saved checkpoints on **10 unseen episodes**:
-Deep **500.0 (10/10)**, Wide **500.0 (10/10)**, Shallow **383.6 (1/10)**.
+Deep wins on final performance and cross-seed stability; Wide is cheapest but less consistent across seeds.
+Independent re-evaluation of the validation-selected checkpoints on **10 unseen episodes (seeds 30000–30009)**:
+Deep (seed 42) **500.0 (10/10)**, Wide (seed 123) **500.0 (10/10)**, Shallow (seed 123) **500.0 (10/10)**.
 
 ### Stage 4 — Abdullah's visualization package
 

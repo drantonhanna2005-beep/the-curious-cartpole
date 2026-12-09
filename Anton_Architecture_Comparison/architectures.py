@@ -10,9 +10,15 @@ Defines and compares three DQN architectures built on Mina's base `DQN` class:
 3. WideDQN:                   4 -> 512 -> 2  (3,586 parameters)
 """
 
+import sys
+from pathlib import Path
 from typing import Dict, Type
 import torch
 import torch.nn as nn
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if (_REPO_ROOT / "dqn.py").exists() and str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
 
 from dqn import DQN
 

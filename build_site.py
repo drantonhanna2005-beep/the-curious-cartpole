@@ -335,16 +335,18 @@ section.active {{ animation:fadeUp .38s ease both; }}
 
 <section id="architecture">
   <h2>Architecture comparison (Stage 5.2)</h2>
-  <p class="muted">3 seeds × 350 episodes × 3 architectures, identical hyperparameters. Deep DQN wins on final performance and loss stability.</p>
+  <p class="muted">3 training seeds (42, 123, 456) × 350 episodes × 3 architectures, identical hyperparameters, validation-only checkpoint selection (seeds 10000–10009), and paired final evaluation (seeds 20000–20019). Reported Std is population std (ddof=0) across the 3 training-seed means.</p>
   {table(arch_table_rows, [('arch','Architecture'),('layers','Layers'),('params','Params'),('eval','Final eval'),('std','Std'),('best','Best val'),('time','Time (s)')])}
   {img(assets['arch_curves'], 'Architecture learning curves')}
   {img(assets['arch_summary'], 'Architecture summary')}
   <h3>Independent checkpoint verification</h3>
   {table(check_rows, [('arch','Architecture'),('seed','Saved seed'),('reported','Reported'),('verified','Verified mean'),('perfect','Perfect')])}
   <div class="note" style="margin-top:14px">
-    The architecture package's own 15 tests pass. The saved Deep and Wide checkpoints both
-    reproduce a perfect 500.0 on 10 unseen episodes; the Shallow checkpoint is less stable
-    (383.6), matching the report's conclusion.
+    The architecture package's 27 unit, regression, and smoke tests pass. All three
+    validation-selected checkpoints (Deep seed 42, Wide seed 123, Shallow seed 123)
+    reproduce 500.0 (10/10) on external verification seeds 30000–30009; across all
+    three training seeds, Deep DQN is by far the most consistent (499.78 ± 0.31 vs
+    372.10 ± 122.50 for Wide and 309.15 ± 139.43 for Shallow).
   </div>
 </section>
 
@@ -352,7 +354,7 @@ section.active {{ animation:fadeUp .38s ease both; }}
   <h2>Verification &amp; audit</h2>
   <div class="grid g3">
     <div class="card metric green"><div class="k">Core tests</div><div class="v">59</div><div class="s">replay, DQN, train_batch, target, integration</div></div>
-    <div class="card metric blue"><div class="k">Architecture tests</div><div class="v">15</div><div class="s">Shallow / Deep / Wide</div></div>
+    <div class="card metric blue"><div class="k">Architecture tests</div><div class="v">27</div><div class="s">Shallow / Deep / Wide + regression &amp; smoke</div></div>
     <div class="card metric indigo"><div class="k">Notebooks executed</div><div class="v">2/2</div><div class="s">0 errors</div></div>
   </div>
   <h3>Test breakdown</h3>
@@ -362,7 +364,7 @@ section.active {{ animation:fadeUp .38s ease both; }}
     <tr><td>Bellman / optimization (Miran)</td><td>4</td><td><span class="pill g">PASS</span></td></tr>
     <tr><td>Target network / validation (Ali)</td><td>13</td><td><span class="pill g">PASS</span></td></tr>
     <tr><td>Integration (this build)</td><td>5</td><td><span class="pill g">PASS</span></td></tr>
-    <tr><td>Architectures (Anton)</td><td>15</td><td><span class="pill g">PASS</span></td></tr>
+    <tr><td>Architectures (Anton)</td><td>27</td><td><span class="pill g">PASS</span></td></tr>
   </tbody></table>
   <h3>Audit findings fixed</h3>
   <ul>
@@ -370,7 +372,7 @@ section.active {{ animation:fadeUp .38s ease both; }}
     <li><b>RNG leak in greedy evaluation</b> — <code>act(ε=0)</code> no longer consumes randomness; validation cannot perturb training.</li>
     <li><b>Stray checkpoint on <code>checkpoint_path=None</code></b> — best weights now stay in memory when no path is given.</li>
     <li><b>Truncation vs termination</b> — the pipeline stores <code>done=terminated</code>, preserving value after the 500-step cap.</li>
-    <li><b>Validation/test leakage</b> — validation seeds 10000+, test seeds 20000+/30000+.</li>
+    <li><b>Validation/test leakage</b> — validation seeds 10000+, test seeds 20000+/30000+; Stage 5.2 checkpoint selection uses <code>best_val_reward</code> only (<code>select_best_run_by_validation</code>).</li>
   </ul>
 </section>
 
