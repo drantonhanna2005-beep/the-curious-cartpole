@@ -8,7 +8,7 @@
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Gymnasium](https://img.shields.io/badge/Gymnasium-CartPole--v1-0B6E4F)](https://gymnasium.farama.org/)
-[![Tests](https://img.shields.io/badge/tests-74%2F74%20passed-brightgreen)](#-verification)
+[![Tests](https://img.shields.io/badge/tests-86%2F86%20passed-brightgreen)](#-verification)
 [![Held-out](https://img.shields.io/badge/held--out%20return-500.0%20%C2%B1%200.0-059669)](#-results)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
