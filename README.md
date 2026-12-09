@@ -13,7 +13,7 @@
 
 **Computational Cognitive Science · Fall 2026 · Prof. Alaa E. Abdel-Hakim**
 
-[🔴 Live showcase](docs/index.html) · [📊 Final report](artifacts/final_verified/REPORT.md) · [🧪 Tests](#-verification) · [🚀 Quickstart](#-quickstart)
+[🔴 Live showcase](https://drantonhanna2005-beep.github.io/the-curious-cartpole/) · [📊 Final report](artifacts/final_verified/REPORT.md) · [🧪 Tests](#-verification) · [🚀 Quickstart](#-quickstart)
 
 </div>
 
@@ -50,7 +50,8 @@
 
 The whole project is rendered as a single, self-contained interactive page:
 
-**[➡️ Open `docs/index.html`](docs/index.html)**
+**[➡️ Open the live showcase](https://drantonhanna2005-beep.github.io/the-curious-cartpole/)**  
+(source: [`docs/index.html`](docs/index.html))
 
 It contains the animated hero, KPI cards, training curves, policy map, live GIF,
 hyperparameter heatmap, architecture comparison, verification panel and a
