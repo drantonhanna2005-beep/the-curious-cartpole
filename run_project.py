@@ -527,7 +527,7 @@ def stage5_hyperparameter_sweep(out: Path, episodes: int, seed: int = 7) -> Dict
     fig.savefig(out / "stage5_hyperparameter_heatmap.png")
     plt.close(fig)
 
-    best = max(rows, key=lambda r: (r["test_mean"], r["best_val"]))
+    best = max(rows, key=lambda r: (r["best_val"], -r["learning_rate"], -r["hidden_dim"]))
     print(f"  sweep time: {time.perf_counter() - start:.1f}s | best: {best}")
     return {"episodes": episodes, "seed": seed, "rows": rows, "best": best}
 

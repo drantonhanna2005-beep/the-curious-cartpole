@@ -67,7 +67,7 @@ fig.tight_layout()
 fig.savefig(OUT / "stage5_hyperparameter_heatmap.png")
 plt.close(fig)
 
-best = max(rows, key=lambda r: (r["test_mean"], r["best_val"]))
+best = max(rows, key=lambda r: (r["best_val"], -r["learning_rate"], -r["hidden_dim"]))
 summary = {"episodes": EPISODES, "seed": SEED, "rows": rows, "best": best,
            "note": "Fast verification sweep; the final agent is the separate 500-episode run."}
 (OUT / "stage5_sweep.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
