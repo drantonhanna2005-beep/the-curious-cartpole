@@ -4,6 +4,7 @@
 
 ### A complete, verified Deep Q-Network that masters **CartPole-v1**
 
+[![tests](https://github.com/drantonhanna2005-beep/the-curious-cartpole/actions/workflows/tests.yml/badge.svg)](https://github.com/drantonhanna2005-beep/the-curious-cartpole/actions/workflows/tests.yml)
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Gymnasium](https://img.shields.io/badge/Gymnasium-CartPole--v1-0B6E4F)](https://gymnasium.farama.org/)
@@ -24,6 +25,8 @@
 ![The trained agent balancing the pole for a full 500 steps](artifacts/final_verified/cartpole_demo.gif)
 
 *Greedy rollout from reset seed 900 — the agent balances the pole for the full 500-step horizon.*
+
+▶ **[Higher-quality MP4](artifacts/final_verified/cartpole_demo.mp4)** · 🎬 [Watch it embedded on the live showcase](https://drantonhanna2005-beep.github.io/the-curious-cartpole/)
 
 </div>
 

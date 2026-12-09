@@ -8,5 +8,9 @@ pillow>=10.0
 # Tests
 pytest>=8.0
 
+# MP4 demo export (make_video.py)
+imageio>=2.30
+imageio-ffmpeg>=0.4
+
 # Optional: interactive notebook exploration
 # jupyterlab>=4.0

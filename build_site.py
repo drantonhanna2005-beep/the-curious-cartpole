@@ -31,6 +31,14 @@ def gif(path: Path, alt: str, cls: str = "shot") -> str:
             f"src='data:image/gif;base64,{b64(path)}'>")
 
 
+def video(path: Path, fallback: Path, alt: str, cls: str = "shot") -> str:
+    if path.exists():
+        return (f"<video class='{cls}' controls autoplay loop muted playsinline>"
+                f"<source src='data:video/mp4;base64,{b64(path)}' type='video/mp4'>"
+                f"{html.escape(alt)}</video>")
+    return gif(fallback, alt, cls)
+
+
 def read_csv(path: Path) -> list[dict]:
     with path.open(newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
@@ -87,6 +95,7 @@ assets = {
     "training": OUT / "training_curves.png",
     "policy": OUT / "policy_map.png",
     "demo": OUT / "cartpole_demo.gif",
+    "demo_mp4": OUT / "cartpole_demo.mp4",
     "sweep": OUT / "stage5_hyperparameter_heatmap.png",
     "random": OUT / "stage1_random_baseline.png",
     "arch_curves": ROOT / "Anton_Architecture_Comparison" / "artifacts" / "architecture_learning_curves.png",
@@ -297,8 +306,8 @@ section.active {{ animation:fadeUp .38s ease both; }}
 
 <section id="policy">
   <h2>Policy &amp; live demo</h2>
-  {gif(assets['demo'], 'CartPole demo')}
-  <figcaption>Greedy rollout from reset seed 900: 500 steps, 500 return.</figcaption>
+  {video(assets['demo_mp4'], assets['demo'], 'CartPole demo')}
+  <figcaption>Greedy rollout from reset seed 900: 500 steps, 500 return — embedded as H.264 MP4.</figcaption>
   <h3>Greedy policy slice</h3>
   {img(assets['policy'], 'Policy map')}
   <p class="muted">Cart position × pole angle, both velocities fixed at zero. The map is one
