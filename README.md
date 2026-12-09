@@ -233,11 +233,13 @@ learning rate is sane. The **final agent is the separate 500-episode run** above
 
 | Architecture | Layers | Params | Final eval | Best val |
 |---|---|---:|---:|---:|
-| Shallow | 4 → 128 → 2 | 17,410 | 307.7 | 383.6 (1/10 perfect) |
-| **Deep** | 4 → 128 → 128 → 2 | 42,562 | **472.2** | **500.0 (10/10 perfect)** |
-| Wide | 4 → 512 → 2 | 3,586 | 309.2 | 500.0 (10/10 perfect) |
+| Shallow | 4 → 128 → 128 → 2 | 17,410 | 307.7 | 347.9 |
+| **Deep** | 4 → 256 → 128 → 64 → 2 | 42,562 | **472.2** | **483.3** |
+| Wide | 4 → 512 → 2 | 3,586 | 309.2 | 316.1 |
 
 Deep wins on final performance; Wide is cheapest but less stable.
+Independent re-evaluation of the saved checkpoints on **10 unseen episodes**:
+Deep **500.0 (10/10)**, Wide **500.0 (10/10)**, Shallow **383.6 (1/10)**.
 
 ### Stage 4 — Abdullah's visualization package
 
