@@ -8,8 +8,9 @@ extracted outputs in ``Project_Cognetive_extracted/outputs``.  The script:
 2. verifies every extracted image/GIF against the notebook's base64 outputs;
 3. copies the latest assets into ``artifacts/latest`` and ``docs/assets``;
 4. generates the corrected Markdown report, report HTML and PDF;
-5. writes the self-contained ``docs/index.html`` showcase, embedding the two
-   required demos (the H.264 MP4 and the Shallow DQN GIF) as data URIs.
+5. writes the fast ``docs/index.html`` showcase: external lazy images,
+   on-demand H.264 previews of the recorded GIFs (originals linked and
+   downloadable), deferred PDF preview, and minified whitespace.
 """
 from __future__ import annotations
 
@@ -329,6 +330,48 @@ except Exception as exc:  # pragma: no cover
 # The shallow GIF appears twice in the notebook outputs (Cell 18 and Cell 19) - identical bytes.
 assert (EXTRACTED / "cell18_out01.gif").read_bytes() == (EXTRACTED / "cell19_out03.gif").read_bytes()
 
+# ---- Fast H.264 previews + poster frames for the recorded GIFs -------------
+# The notebook GIFs are 7+ MB each (500 frames, 800x450); transcoding them 1:1
+# to H.264 shrinks each preview ~50x so the demo tab opens instantly.  The
+# original GIF files stay byte-for-byte in docs/assets/video/ and are linked
+# under every player as downloads.
+GIF_PREVIEW_NAMES = ["shallow_cartpole_demo", "deep_cartpole_demo", "wide_cartpole_demo"]
+VIDEO_PREVIEWS: dict[str, bool] = {}
+
+
+def build_video_previews() -> None:
+    try:
+        import imageio_ffmpeg
+        from PIL import Image as _PILImage
+
+        ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception as exc:  # pragma: no cover
+        print("Video preview transcode skipped (imageio-ffmpeg unavailable):", exc)
+        return
+    for name in GIF_PREVIEW_NAMES:
+        gif = OUT / f"{name}.gif"
+        mp4 = OUT / f"{name}.mp4"
+        poster = OUT / f"{name}_poster.png"
+        try:
+            subprocess.run(
+                [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", str(gif),
+                 "-an", "-c:v", "libx264", "-preset", "slow", "-crf", "23",
+                 "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)],
+                check=True, timeout=180, capture_output=True,
+            )
+            with _PILImage.open(gif) as im:
+                im.seek(0)
+                im.convert("RGB").save(poster, optimize=True)
+            VIDEO_PREVIEWS[name] = mp4.exists() and mp4.stat().st_size > 0
+            print(f"generated H.264 preview {mp4.name}: {mp4.stat().st_size:,} B "
+                  f"+ poster {poster.name}: {poster.stat().st_size:,} B")
+        except Exception as exc:  # pragma: no cover
+            VIDEO_PREVIEWS[name] = False
+            print(f"video preview failed for {name}: {exc}")
+
+
+build_video_previews()
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -412,7 +455,8 @@ for png in OUT.glob("*.png"):
     shutil.copy2(png, DOC_IMG / png.name)
 for gif in OUT.glob("*.gif"):
     shutil.copy2(gif, DOC_VID / gif.name)
-shutil.copy2(OUT / "cartpole_demo.mp4", DOC_VID / "cartpole_demo.mp4")
+for mp4 in OUT.glob("*.mp4"):
+    shutil.copy2(mp4, DOC_VID / mp4.name)
 
 RESULTS = {
     "meta": {
@@ -791,8 +835,9 @@ settles around ≈508 px (≈ +1.0 units); Wide stays close to the centre, endin
 at ≈387 px (≈ −0.1 units).  The separate H.264 MP4 (600×400, 50 fps, 10 s)
 shows a 500-step greedy rollout in the standard Gymnasium renderer from the
 earlier verified checkpoint.  The two primary demos (the MP4 and the Shallow
-GIF) are embedded directly on the live showcase, with Deep and Wide GIFs shown
-as well.
+GIF) are on the live showcase alongside the Deep and Wide GIFs; for fast page
+opening the showcase plays lightweight H.264 previews of the GIFs on demand
+while linking the byte-identical original GIF files for download.
 
 {traj_table_md()}
 
@@ -1110,38 +1155,74 @@ if pdf_path.exists():
     shutil.copy2(pdf_path, DOC_ASSETS / "CartPole_DDQN_Report.pdf")
 
 # --------------------------------------------------------------------------
-# 4. Build the docs/index.html showcase
+# 4. Build the fast docs/index.html showcase
 # --------------------------------------------------------------------------
-def data_uri(path: Path, mime: str) -> str:
-    return f"data:{mime};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
-
-
+# Media and images are served from docs/assets/ (external, lazy-loaded) so the
+# HTML stays tiny and opens immediately; heavy demos never block first paint.
 PNG_NAMES = [
     "env_frame.png", "random_baseline.png", "comparison_curves.png",
     "shallow_curves.png", "shallow_policy.png", "deep_curves.png", "deep_policy.png",
     "wide_curves.png", "wide_policy.png", "sweep_heatmaps.png", "sweep_marginals.png",
     "notebook_cell21_legacy.png", "exploration_vs_validation.png", "results_summary.png",
 ]
-IMG_URI = {name: data_uri(OUT / name, "image/png") for name in PNG_NAMES}
-MP4_URI = data_uri(OUT / "cartpole_demo.mp4", "video/mp4")
-SHALLOW_GIF_URI = data_uri(OUT / "shallow_cartpole_demo.gif", "image/gif")
+
+IMG_DIMS: dict[str, tuple[int, int]] = {}
+try:
+    from PIL import Image as _PILImage
+
+    for _name in PNG_NAMES:
+        _p = OUT / _name
+        if _p.exists():
+            with _PILImage.open(_p) as _im:
+                IMG_DIMS[_name] = _im.size
+except Exception:  # pragma: no cover
+    IMG_DIMS = {}
 
 
 def esc(value) -> str:
     return html.escape(str(value))
 
 
+def img_dims(name: str) -> str:
+    dims = IMG_DIMS.get(name)
+    if dims:
+        return f" width='{dims[0]}' height='{dims[1]}'"
+    return ""
+
+
 def figure(name: str, alt: str, caption: str, cls: str = "shot") -> str:
     return (
-        f"<figure><img class='{cls}' alt='{esc(alt)}' src='{IMG_URI[name]}'>"
+        f"<figure><img class='{cls}' loading='lazy' decoding='async'{img_dims(name)} "
+        f"alt='{esc(alt)}' src='assets/img/{name}'>"
         f"<figcaption>{caption}</figcaption></figure>"
     )
 
 
-def external_figure(src: str, alt: str, caption: str, cls: str = "shot") -> str:
+def external_figure(src: str, alt: str, caption: str, cls: str = "shot",
+                    width: int | None = None, height: int | None = None) -> str:
+    dims = f" width='{width}' height='{height}'" if width and height else ""
     return (
-        f"<figure><img class='{cls}' loading='lazy' alt='{esc(alt)}' src='{src}'>"
+        f"<figure><img class='{cls}' loading='lazy' decoding='async'{dims} "
+        f"alt='{esc(alt)}' src='{src}'>"
         f"<figcaption>{caption}</figcaption></figure>"
+    )
+
+
+def gif_demo(name: str, label: str) -> str:
+    """H.264 preview of a recorded GIF (autoplays when visible on a tab) with
+    the original GIF linked as a fallback/download; plain GIF if transcode
+    failed."""
+    if VIDEO_PREVIEWS.get(name):
+        return (
+            f"<video data-demo muted loop playsinline controls preload='none' "
+            f"width='800' height='450' poster='assets/img/{name}_poster.png' "
+            f"aria-label='{esc(label)}'>"
+            f"<source src='assets/video/{name}.mp4' type='video/mp4'>"
+            f"<a href='assets/video/{name}.gif'>{esc(label)} (original GIF)</a></video>"
+        )
+    return (
+        f"<img loading='lazy' decoding='async' width='800' height='450' "
+        f"src='assets/video/{name}.gif' alt='{esc(label)}'>"
     )
 
 
@@ -1302,10 +1383,10 @@ OUTPUT_USE = {
     "cell16_out05.png": "Deep learned policy (Cell 16) — shown in Architectures",
     "cell16_out07.png": "Wide training diagnostics (Cell 16) — shown in Architectures",
     "cell16_out08.png": "Wide learned policy (Cell 16) — shown in Architectures",
-    "cell18_out01.gif": "Shallow best-model demo GIF (Cell 18) — <b>Demo 2 embedded on this page</b>",
-    "cell19_out01.gif": "Deep demo GIF (Cell 19) — lazy-loaded in Demo gallery",
+    "cell18_out01.gif": "Shallow best-model demo GIF (Cell 18) — <b>Demo 2 on this page (H.264 preview; original GIF linked)</b>",
+    "cell19_out01.gif": "Deep demo GIF (Cell 19) — H.264 preview, lazy-loaded in Demo gallery",
     "cell19_out03.gif": "Byte-identical duplicate of the Shallow demo GIF — preserved in extracted outputs",
-    "cell19_out05.gif": "Wide demo GIF (Cell 19) — lazy-loaded in Demo gallery",
+    "cell19_out05.gif": "Wide demo GIF (Cell 19) — H.264 preview, lazy-loaded in Demo gallery",
     "cell20_out00.png": "Sweep best-validation heatmaps (Cell 20) — shown in Sweep &amp; Analysis",
     "cell20_out01.png": "Sweep marginal effects (Cell 20) — shown in Sweep &amp; Analysis",
     "cell21_out00.png": "Legacy Cell 21 figure (hard-coded earlier log, ε decay 200) — provenance only",
@@ -1367,11 +1448,12 @@ p.lead { font-size:18px; color:#cbd5e1; max-width:880px; }
 .badge.blue { background:#2563eb33; border-color:#60a5fa66; color:#bfdbfe; }
 .hero-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:24px; }
 .btn { display:inline-flex; align-items:center; gap:7px; border-radius:12px; padding:10px 16px;
-  font-weight:800; font-size:13.5px; border:1px solid #ffffff33; color:#e2e8f0; background:#ffffff10; }
+  font-weight:800; font-size:13.5px; border:1px solid #ffffff33; color:#e2e8f0; background:#ffffff10;
+  font-family:inherit; cursor:pointer; }
 .btn:hover { background:#ffffff1f; text-decoration:none; }
 .btn.primary { background:#2563eb; border-color:#3b82f6; color:#fff; box-shadow:0 10px 24px #1d4ed84d; }
 .btn.primary:hover { background:#1d4ed8; }
-nav { position:sticky; top:0; z-index:30; background:#fffffff2; backdrop-filter:blur(12px);
+nav { position:sticky; top:0; z-index:30; background:#fff;
   border-bottom:1px solid var(--line); box-shadow:0 6px 18px #0f172a08; }
 nav .inner { max-width:1180px; margin:0 auto; padding:9px 22px; display:flex; gap:4px; overflow:auto; scrollbar-width:thin; }
 nav button { border:0; background:transparent; color:var(--muted); font-weight:700;
@@ -1403,6 +1485,7 @@ section.active { display:block; animation:fadeUp .36s ease both; }
 .shot { width:100%; display:block; border-radius:14px; border:1px solid var(--line);
   background:#fff; box-shadow:0 12px 30px #0f172a12; transition:transform .3s ease, box-shadow .3s ease; }
 .shot:hover { transform:scale(1.01); }
+img { max-width:100%; height:auto; }
 figure { margin:0; }
 figcaption { color:var(--muted); font-size:13px; margin-top:8px; }
 .fig-block { margin:18px 0; }
@@ -1455,7 +1538,7 @@ pre { background:#0b1220; color:#dbeafe; padding:16px; border-radius:12px; overf
 .video-title { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; flex-wrap:wrap; }
 .video-title h3 { margin:0; font-size:17px; }
 .video-frame { border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#0b1220; box-shadow:0 12px 30px #0f172a14; }
-.video-frame video, .video-frame img { width:100%; display:block; }
+.video-frame video, .video-frame img { width:100%; height:auto; display:block; background:#0b1220; }
 .meta-list { list-style:none; padding:0; margin:12px 0 0; font-size:13px; color:#334155; }
 .meta-list li { display:flex; gap:8px; padding:3px 0; }
 .meta-list li b { min-width:96px; color:#0f172a; }
@@ -1476,6 +1559,10 @@ pre { background:#0b1220; color:#dbeafe; padding:16px; border-radius:12px; overf
 .code-meta { color:var(--muted); font-weight:600; font-size:12px; }
 .code-card pre { border-radius:0; max-height:560px; }
 .pdf-frame { width:100%; height:760px; border:1px solid var(--line); border-radius:14px; background:#fff; box-shadow:var(--shadow); }
+.pdf-loader { border:1px dashed #93c5fd; background:#f8fbff; border-radius:14px; padding:30px 18px; text-align:center; }
+.pdf-loader p { margin:0 0 12px; color:var(--muted); font-size:13.5px; }
+.pdf-loader .btn { background:#2563eb; border-color:#2563eb; color:#fff; }
+.pdf-loader .btn:hover { background:#1d4ed8; }
 .gallery-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .gallery-grid figure { background:#fff; border:1px solid var(--line); border-radius:14px; padding:10px; box-shadow:var(--shadow); }
 .gallery-grid img { width:100%; border-radius:9px; display:block; }
@@ -1487,9 +1574,6 @@ footer { border-top:1px solid var(--line); color:var(--muted); padding:26px 22px
 footer a { font-weight:700; }
 table.compact th, table.compact td { padding:7px 9px; font-size:12.6px; }
 @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
-@keyframes drift { 0% { background-position:0% 50%; } 50% { background-position:100% 50%; } 100% { background-position:0% 50%; } }
-@keyframes pulseGlow { 0%,100% { box-shadow:0 0 0 0 #05966922; } 50% { box-shadow:0 0 0 7px #05966900; } }
-.badge.ok { animation:pulseGlow 2.6s ease-in-out infinite; }
 @media (max-width:1000px) {
   .g5,.g4 { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .g3 { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -1510,30 +1594,83 @@ JS = """
   var buttons = Array.prototype.slice.call(document.querySelectorAll('nav button'));
   var sections = Array.prototype.slice.call(document.querySelectorAll('section'));
   var nav = document.querySelector('nav');
+  var media = Array.prototype.slice.call(document.querySelectorAll('video[data-demo]'));
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var inView = new Set();
+  var observer = null;
+
+  function syncMedia() {
+    var active = document.querySelector('section.active');
+    media.forEach(function(v) {
+      var section = v.closest ? v.closest('section') : null;
+      var shouldPlay = !reduceMotion && !document.hidden && active && section === active && inView.has(v);
+      if (shouldPlay) {
+        v.muted = true;
+        var p = v.play();
+        if (p && typeof p.catch === 'function') p.catch(function() {});
+      } else if (!v.paused) {
+        v.pause();
+      }
+    });
+  }
+
+  if ('IntersectionObserver' in window && media.length) {
+    observer = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) inView.add(entry.target);
+        else inView.delete(entry.target);
+      });
+      syncMedia();
+    }, { threshold: 0.35 });
+    media.forEach(function(v) { observer.observe(v); });
+  }
+
   function show(id, updateHash) {
     var target = document.getElementById(id);
     if (!target || !target.tagName || target.tagName.toLowerCase() !== 'section') return false;
-    buttons.forEach(function(b) { b.classList.toggle('active', b.dataset.tab === id); });
-    sections.forEach(function(s) { s.classList.toggle('active', s.id === id); });
+    buttons.forEach(function(b) {
+      var on = b.dataset.tab === id;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    sections.forEach(function(s) {
+      var on = s.id === id;
+      s.classList.toggle('active', on);
+      if (on) s.removeAttribute('hidden'); else s.setAttribute('hidden', '');
+    });
     if (updateHash && window.history && history.replaceState) {
       try { history.replaceState(null, '', '#' + id); } catch (e) {}
     }
+    syncMedia();
     return true;
   }
   buttons.forEach(function(btn) {
     btn.addEventListener('click', function() {
-      if (show(btn.dataset.tab, true)) window.scrollTo({ top: nav.offsetTop, behavior: 'smooth' });
+      if (show(btn.dataset.tab, true)) window.scrollTo({ top: nav.offsetTop, behavior: reduceMotion ? 'auto' : 'smooth' });
     });
   });
   document.querySelectorAll('a[href^="#"]').forEach(function(link) {
     link.addEventListener('click', function(ev) {
       var id = link.getAttribute('href').slice(1);
-      if (document.getElementById(id) && document.getElementById(id).tagName.toLowerCase() === 'section') {
+      var target = document.getElementById(id);
+      if (target && target.tagName && target.tagName.toLowerCase() === 'section') {
         ev.preventDefault();
-        if (show(id, true)) window.scrollTo({ top: nav.offsetTop, behavior: 'smooth' });
+        if (show(id, true)) window.scrollTo({ top: nav.offsetTop, behavior: reduceMotion ? 'auto' : 'smooth' });
       }
     });
   });
+  document.addEventListener('click', function(ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-pdf]') : null;
+    if (!btn) return;
+    var frame = document.createElement('iframe');
+    frame.className = 'pdf-frame';
+    frame.src = btn.getAttribute('data-pdf');
+    frame.title = btn.getAttribute('data-title') || 'PDF report preview';
+    var holder = btn.closest('.pdf-loader');
+    if (holder && holder.parentNode) holder.parentNode.replaceChild(frame, holder);
+    else if (btn.parentNode) btn.parentNode.replaceChild(frame, btn);
+  });
+  document.addEventListener('visibilitychange', syncMedia);
   function fromHash() {
     var id = (location.hash || '').replace('#', '');
     if (id) show(id, false);
@@ -1553,7 +1690,9 @@ NAV_ITEMS = [
     ("reproduce", "Reproduce"),
 ]
 nav_html = "".join(
-    f"<button{' class=\"active\"' if key == 'overview' else ''} data-tab='{key}'>{esc(label)}</button>"
+    f"<button type='button' role='tab' aria-controls='{key}' "
+    f"aria-selected='{'true' if key == 'overview' else 'false'}'"
+    f"{' class=\"active\"' if key == 'overview' else ''} data-tab='{key}'>{esc(label)}</button>"
     for key, label in NAV_ITEMS
 )
 
@@ -1654,8 +1793,8 @@ overview = f"""
   <div class="okbox" style="margin-top:22px">
     <b>Verified end-to-end.</b> All 86 repository tests pass (59 core + 27 architecture tests);
     16/16 notebook image outputs were extracted and hash-matched against the notebook;
-    the two required demos (H.264 MP4 + Shallow DQN GIF) are embedded on this page.
-    Full provenance and accuracy notes are in the <a href="#verification">Verification</a> tab.
+    the two required demos (H.264 MP4 + Shallow DQN GIF) are on this page with fast lazy previews and
+    downloadable originals. Full provenance and accuracy notes are in the <a href="#verification">Verification</a> tab.
   </div>
 </section>
 """
@@ -1749,44 +1888,48 @@ v_target = 0.85 · d,   d = −1 if x &gt; 1.7,  +1 if x &lt; −1.7,  else (+1 
 demo_traj_rows = trajectory_table()
 demo = f"""
 <section id="demo">
-  <div class="section-head"><div class="kicker">Policy &amp; demos</div><h2>Both required videos, embedded together</h2>
-    <p>The page contains the H.264 MP4 attached to the request (embedded as a base64 data URI) and the Shallow DQN
-    evaluation GIF produced in the notebook outputs (Cell 18, also Cell 19). Both are also available as standalone files under
-    <code>docs/assets/video/</code>, and the Deep and Wide GIFs are included below.</p></div>
+  <div class="section-head"><div class="kicker">Policy &amp; demos</div><h2>Both required demos, plus Deep and Wide</h2>
+    <p>The H.264 MP4 attached to the request and the Shallow DQN evaluation GIF produced in Cell 18 (also Cell 19) are
+    both on this page. For fast opening, the recorded GIFs play as lightweight H.264 previews (the same 500 frames,
+    800×450, 20 s) and the byte-identical original GIFs are linked for download. Deep and Wide are included below.</p></div>
 
   <div class="duo">
     <div class="card flat">
-      <div class="video-title"><h3>Demo 1 · H.264 MP4</h3>{badge('embedded data URI', 'blue')}</div>
+      <div class="video-title"><h3>Demo 1 · H.264 MP4</h3>{badge('H.264 · 103 KB', 'blue')}</div>
       <div class="video-frame">
-        <video controls autoplay loop muted playsinline aria-label="CartPole MP4 demo">
-          <source src="{MP4_URI}" type="video/mp4">Your browser does not support HTML5 video.
+        <video data-demo muted loop playsinline controls preload='none' width='600' height='400'
+          poster='assets/img/mp4_demo_poster.png' aria-label='CartPole MP4 demo'>
+          <source src='assets/video/cartpole_demo.mp4' type='video/mp4'>
+          <a href='assets/video/cartpole_demo.mp4'>CartPole MP4 demo</a>
         </video>
       </div>
       <ul class="meta-list">
         <li><b>Format</b><span>MP4 (H.264 / yuv420p), 600×400, 50 fps, 10 s</span></li>
         <li><b>Content</b><span>500-step greedy rollout in the standard Gymnasium renderer (seed 900, verified checkpoint)</span></li>
         <li><b>Return</b><span>500 / 500 — full horizon</span></li>
-        <li><b>File</b><span><a href="assets/video/cartpole_demo.mp4" download>docs/assets/video/cartpole_demo.mp4</a> · also at <code>artifacts/latest/cartpole_demo.mp4</code></span></li>
+        <li><b>File</b><span><a href="assets/video/cartpole_demo.mp4" download>docs/assets/video/cartpole_demo.mp4</a> (103,183 B) · also at <code>artifacts/latest/cartpole_demo.mp4</code></span></li>
       </ul>
     </div>
     <div class="card flat">
-      <div class="video-title"><h3>Demo 2 · Shallow DQN GIF</h3>{badge('embedded data URI', 'blue')}</div>
+      <div class="video-title"><h3>Demo 2 · Shallow DQN GIF</h3>{badge('fast H.264 preview', 'blue')}</div>
       <div class="video-frame">
-        <img alt="Shallow DQN evaluation GIF from notebook Cell 18" src="{SHALLOW_GIF_URI}">
+        {gif_demo('shallow_cartpole_demo', 'Shallow DQN evaluation preview from notebook Cell 18')}
       </div>
       <ul class="meta-list">
-        <li><b>Format</b><span>Animated GIF, 800×450, 500 frames × 40 ms = 20 s</span></li>
+        <li><b>Format</b><span>Original animated GIF, 800×450, 500 frames × 40 ms = 20 s; preview is H.264 25 fps, 800×450</span></li>
         <li><b>Source</b><span>Notebook Cell 18 best-model demo — <code>results/shallow_cartpole_demo.gif</code> (extracted as <code>cell18_out01.gif</code>)</span></li>
         <li><b>Evaluation</b><span>Best validation checkpoint, 3 greedy episodes, returns 500 / 500 / 500 (average 500.00)</span></li>
         <li><b>Motion</b><span>Cart starts centred (≈403 px) and glides smoothly left to ≈171 px, holding the pole upright (<code>BALANCING</code>) through step 500</span></li>
-        <li><b>File</b><span><a href="assets/video/shallow_cartpole_demo.gif" download>docs/assets/video/shallow_cartpole_demo.gif</a> · also at <code>artifacts/latest/shallow_cartpole_demo.gif</code></span></li>
+        <li><b>File</b><span><a href="assets/video/shallow_cartpole_demo.mp4" download>H.264 preview (shallow_cartpole_demo.mp4)</a> · original GIF <a href="assets/video/shallow_cartpole_demo.gif" download>shallow_cartpole_demo.gif</a> (7,257,715 B) · also at <code>artifacts/latest/</code></span></li>
       </ul>
     </div>
   </div>
 
   <div class="note"><b>Provenance note.</b> The Shallow GIF appears in two notebook outputs — Cell 18 and Cell 19 — and
   both copies are byte-identical (<code>cell18_out01.gif</code> ≡ <code>cell19_out03.gif</code>, 7,257,715 bytes each).
-  The page embeds the MP4 and the Shallow GIF directly so the two required demos travel with the HTML file itself.</div>
+  Every original file stays unchanged in <code>docs/assets/video/</code> and <code>artifacts/latest/</code>. The on-page
+  players use 1:1 H.264 transcodes (same 500 frames, 25 fps, 800×450, 20 s) generated at build time so the page opens
+  fast, and each original GIF is linked for download.</div>
 
   <h2 style="margin-top:28px">Measured cart trajectory in the recorded GIFs</h2>
   <p class="muted">Cart headlight centroid measured from every recorded frame (screen centre = 400 px, 105 px = 1 cart-position unit).
@@ -1806,11 +1949,17 @@ demo = f"""
 
   <h2 style="margin-top:28px">All three architecture demos</h2>
   <div class="duo">
-    {external_figure('assets/video/deep_cartpole_demo.gif', 'Deep DQN evaluation GIF from notebook Cell 19', '<b>Deep DQN (DeepDQN, 42,562 params)</b> — best-checkpoint GIF from Cell 19 (<code>cell19_out01.gif</code>). Greedy returns 500, 500, 500; the cart moves to the right side and holds there.')}
-    {external_figure('assets/video/wide_cartpole_demo.gif', 'Wide DQN evaluation GIF from notebook Cell 19', '<b>Wide DQN (WideDQN, 3,586 params)</b> — best-checkpoint GIF from Cell 19 (<code>cell19_out05.gif</code>). Greedy returns 500, 500, 500; the cart stays close to the centre.')}
+    <figure>
+      <div class="video-frame">{gif_demo('deep_cartpole_demo', 'Deep DQN evaluation preview from notebook Cell 19')}</div>
+      <figcaption><b>Deep DQN (DeepDQN, 42,562 params)</b> — best-checkpoint demo from Cell 19 (<code>cell19_out01.gif</code>). Greedy returns 500, 500, 500; the cart moves to the right side and holds there. Original GIF: <a href="assets/video/deep_cartpole_demo.gif" download>deep_cartpole_demo.gif</a> (7,207,930 B) · <a href="assets/video/deep_cartpole_demo.mp4" download>H.264 preview</a>.</figcaption>
+    </figure>
+    <figure>
+      <div class="video-frame">{gif_demo('wide_cartpole_demo', 'Wide DQN evaluation preview from notebook Cell 19')}</div>
+      <figcaption><b>Wide DQN (WideDQN, 3,586 params)</b> — best-checkpoint demo from Cell 19 (<code>cell19_out05.gif</code>). Greedy returns 500, 500, 500; the cart stays close to the centre. Original GIF: <a href="assets/video/wide_cartpole_demo.gif" download>wide_cartpole_demo.gif</a> (7,138,844 B) · <a href="assets/video/wide_cartpole_demo.mp4" download>H.264 preview</a>.</figcaption>
+    </figure>
   </div>
-  <p class="small muted">Deep and Wide GIFs are loaded lazily from <code>docs/assets/video/</code> (relative to this page) to keep the single-file HTML fast;
-  the two required videos above are embedded as data URIs so they display immediately and work offline.</p>
+  <p class="small muted">All players and original GIF files live under <code>docs/assets/video/</code>; each video loads and plays
+  only when its tab is open and it scrolls into view, then pauses off-screen to save CPU and battery.</p>
 </section>
 """
 
@@ -2004,8 +2153,11 @@ report_section = f"""
   <div class="table-wrap"><table><thead><tr><th>Item</th><th>What was done</th></tr></thead><tbody>{report_rows}</tbody></table></div>
 
   <h3>Report preview</h3>
-  <iframe class="pdf-frame" src="assets/CartPole_DDQN_Report.pdf" title="Updated CartPole DDQN report PDF"></iframe>
-  <p class="small muted">If the embedded preview is blocked by your browser, use the download button above.
+  <div class="pdf-loader">
+    <p>The 13-page PDF preview (≈1.1 MB) loads only when requested, so it never delays opening this page.</p>
+    <button class="btn" type="button" data-pdf="assets/CartPole_DDQN_Report.pdf" data-title="Updated CartPole DDQN report PDF">Load PDF preview</button>
+  </div>
+  <p class="small muted">If the preview is blocked by your browser, use the download button above.
   The original attached draft PDF is preserved unchanged in the repository root as <code>1_4978743617284737232_261217_001859.pdf</code>
   and on this site as <a href="assets/original_draft_superseded.pdf" download>original draft (superseded numbers)</a>;
   the generated <code>CartPole_DDQN_Report.pdf</code> is the corrected version matching the latest notebook.</p>
@@ -2020,7 +2172,7 @@ checks = [
     ("Cell 12 results recorded", "Shallow 500.0/198.6 · Deep 500.0/500.0 · Wide 500.0/500.0 (best val / final 20-ep train avg)", "green"),
     ("Cell 18 selection &amp; evaluation", "Best architecture = Shallow (first-max tie at 500.0); evaluation 500.00 (500, 500, 500) for all three", "green"),
     ("Notebook outputs extracted", "16/16 image outputs hash-matched (12 PNG + 4 GIF); all stream text captured; 0 execution errors", "green"),
-    ("Both required videos on the page", "MP4 embedded as data URI + Shallow GIF embedded as data URI; standalone copies in docs/assets/video/", "green"),
+    ("Both required videos on the page", "MP4 + Shallow GIF originals in docs/assets/video/; on-page H.264 previews load only when visible, originals linked", "green"),
     ("Repository test suite", "86/86 tests passed (59 core + 27 architecture tests)", "green"),
     ("Site data provenance", "sweep table, training logs, evaluation values, random baseline and parameter counts parsed from the notebook at build time", "green"),
 ]
@@ -2046,7 +2198,7 @@ verification = f"""
     <div class="card metric green"><div class="k">Repository tests</div><div class="v">86/86</div><div class="s">run 2026-12-17 · 12.1 s</div></div>
     <div class="card metric blue"><div class="k">Extracted outputs</div><div class="v">16/16</div><div class="s">12 PNG + 4 GIF · SHA-256 match</div></div>
     <div class="card metric indigo"><div class="k">Notebook cells</div><div class="v">23</div><div class="s">22 code + 1 Markdown · 0 errors</div></div>
-    <div class="card metric amber"><div class="k">Demos embedded</div><div class="v">2/2</div><div class="s">MP4 + Shallow GIF (data URIs)</div></div>
+    <div class="card metric amber"><div class="k">Demos on page</div><div class="v">2/2</div><div class="s">MP4 + Shallow GIF · fast lazy previews</div></div>
   </div>
 
   <h3>Latest-update checklist</h3>
@@ -2174,7 +2326,7 @@ python build_site.py</pre>
     <tr><td><code>Project_Cognetive.ipynb</code></td><td>Latest canonical notebook (23 cells, all outputs embedded)</td></tr>
     <tr><td><code>Project_Cognetive_extracted/</code></td><td>Full Markdown + TXT extraction and 16 output images/GIFs</td></tr>
     <tr><td><code>artifacts/latest/</code></td><td>Latest plots, GIFs, MP4, <code>notebook_results.json</code>, corrected <code>REPORT.md</code>, report HTML + PDF</td></tr>
-    <tr><td><code>docs/index.html</code></td><td>This showcase (self-contained; MP4 + Shallow GIF embedded)</td></tr>
+    <tr><td><code>docs/index.html</code></td><td>This showcase (fast external assets; lazy images, on-demand video and PDF preview)</td></tr>
     <tr><td><code>docs/assets/</code></td><td>Images, videos, report PDF/MD, JSON data served by GitHub Pages</td></tr>
     <tr><td><code>build_site.py</code></td><td>Builds artifacts/latest, report PDF and docs/index.html from the notebook</td></tr>
     <tr><td><code>artifacts/final_verified/</code></td><td>Earlier verified Vanilla-DQN run (preserved; source of the MP4)</td></tr>
@@ -2202,7 +2354,7 @@ HERO = f"""
     <h1>The Curious CartPole</h1>
     <p class="lead">A Double Deep Q-Network with Markovian reward shaping that masters <b>CartPole-v1</b>.
     Final notebook run: 500 episodes, three architectures compared, best validation <b>500.0</b>, greedy evaluation
-    <b>500.00</b>, and both demo videos embedded on this page.</p>
+    <b>500.00</b>, and both required demos plus Deep and Wide on this page.</p>
     <div class="badges">
       <span class="badge ok">● 500.0 best validation · Shallow / Deep / Wide</span>
       <span class="badge ok">● 500.00 evaluation mean</span>
@@ -2214,6 +2366,7 @@ HERO = f"""
       <a class="btn primary" href="#demo">Watch the two demos</a>
       <a class="btn" href="#report">Read the updated report</a>
       <a class="btn" href="assets/CartPole_DDQN_Report.pdf" download>Download PDF</a>
+      <a class="btn offline-cta" href="The_Curious_CartPole_Offline.html" download>Download offline HTML</a>
       <a class="btn" href="{NOTEBOOK_URL}" target="_blank" rel="noopener">Open the notebook</a>
     </div>
   </div>
@@ -2231,12 +2384,40 @@ FOOTER = f"""
 
 BODY = (
     HERO
-    + f"<nav><div class=\"inner\">{nav_html}</div></nav>"
+    + f"<nav aria-label='Showcase sections'><div class=\"inner\" role=\"tablist\">{nav_html}</div></nav>"
     + "<main class=\"wrap2\">"
     + overview + training + demo + architectures + sweep_section + code_section
     + report_section + verification + cognition + reproduce
     + "</main>" + FOOTER
 )
+
+
+def minify_css(css: str) -> str:
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r"\s+", " ", css)
+    css = re.sub(r"\s*([{}])\s*", r"\1", css)
+    css = re.sub(r";\s*", ";", css)
+    css = re.sub(r"\s*,\s*", ",", css)
+    return css.strip()
+
+
+def minify_html(doc: str) -> str:
+    """Strip indentation and comments outside pre/script/style without changing
+    the rendered text (newlines between inline nodes are preserved)."""
+    protected: list[str] = []
+
+    def stash(match: re.Match) -> str:
+        protected.append(match.group(0))
+        return f"\x00{len(protected) - 1}\x00"
+
+    out = re.sub(r"<(pre|script|style)\b[^>]*>.*?</\1>", stash, doc, flags=re.S | re.I)
+    out = re.sub(r"<!--.*?-->", "", out, flags=re.S)
+    out = re.sub(r"(?m)^[ \t]+", "", out)
+    out = re.sub(r"\n{2,}", "\n", out)
+    for i, block in enumerate(protected):
+        out = out.replace(f"\x00{i}\x00", block)
+    return out.strip() + "\n"
+
 
 PAGE = f"""<!doctype html>
 <html lang="en" dir="ltr">
@@ -2245,7 +2426,7 @@ PAGE = f"""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Curious CartPole — DDQN Final Showcase</title>
 <meta name="description" content="The Curious CartPole: final Double DQN + reward-shaping CartPole-v1 project with three architectures, both demos, 27-config sweep, updated report and full provenance.">
-<style>{CSS}</style>
+<style>{minify_css(CSS)}</style>
 </head>
 <body>
 {BODY}
@@ -2254,10 +2435,77 @@ PAGE = f"""<!doctype html>
 </html>
 """
 
-(DOCS / "index.html").write_text(PAGE, encoding="utf-8")
+PAGE_MIN = minify_html(PAGE)
+(DOCS / "index.html").write_text(PAGE_MIN, encoding="utf-8")
+
+
+# --------------------------------------------------------------------------
+# 4b. Standalone offline HTML: one file, all assets embedded, no network
+# --------------------------------------------------------------------------
+def _data_uri_bytes(raw: bytes, mime: str) -> str:
+    return f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
+
+
+def build_offline_html(page: str) -> str:
+    out = page
+    # Inline every chart/poster image from docs/assets/img/.
+    for png in sorted(DOC_IMG.glob("*.png")):
+        uri = _data_uri_bytes(png.read_bytes(), "image/png")
+        out = out.replace(f"assets/img/{png.name}", uri)
+    # Inline the original MP4 and the three lightweight H.264 previews.
+    for mp4 in sorted(DOC_VID.glob("*.mp4")):
+        uri = _data_uri_bytes(mp4.read_bytes(), "video/mp4")
+        out = out.replace(f"assets/video/{mp4.name}", uri)
+    # Inline the small text downloads.
+    report_md = DOC_ASSETS / "REPORT.md"
+    if report_md.exists():
+        out = out.replace("assets/REPORT.md",
+                          _data_uri_bytes(report_md.read_bytes(), "text/markdown;charset=utf-8"))
+    results_json = DOC_ASSETS / "notebook_results.json"
+    if results_json.exists():
+        out = out.replace("assets/notebook_results.json",
+                          _data_uri_bytes(results_json.read_bytes(), "application/json"))
+    # Embed the corrected PDF once; a tiny script wires the download buttons to
+    # the same data URI that the preview loader uses.
+    pdf = DOC_ASSETS / "CartPole_DDQN_Report.pdf"
+    if pdf.exists():
+        pdf_uri = _data_uri_bytes(pdf.read_bytes(), "application/pdf")
+        out = out.replace('href="assets/CartPole_DDQN_Report.pdf"', 'href="#" data-pdf-link="1"')
+        out = out.replace('data-pdf="assets/CartPole_DDQN_Report.pdf"', f'data-pdf="{pdf_uri}"')
+        pdf_patch = (
+            "<script>(function(){var b=document.querySelector('[data-pdf]');if(!b)return;"
+            "var u=b.getAttribute('data-pdf');document.querySelectorAll('a[data-pdf-link]').forEach("
+            "function(a){a.href=u;});})();</script>"
+        )
+        out = out.replace("</body>", pdf_patch + "</body>")
+    else:
+        out = out.replace('href="assets/CartPole_DDQN_Report.pdf"',
+                          f'href="{PAGES_URL}assets/CartPole_DDQN_Report.pdf"')
+    # Files deliberately not embedded (the multi-MB original GIFs and the
+    # superseded original draft PDF) point to the live showcase when online.
+    for gif_name in ("shallow_cartpole_demo.gif", "deep_cartpole_demo.gif", "wide_cartpole_demo.gif"):
+        out = out.replace(f"assets/video/{gif_name}", f"{PAGES_URL}assets/video/{gif_name}")
+    out = out.replace("assets/original_draft_superseded.pdf",
+                      f"{PAGES_URL}assets/original_draft_superseded.pdf")
+    # The offline copy does not need the "download offline HTML" button.
+    out = re.sub(r"<a[^>]*class=\"btn offline-cta\"[^>]*>.*?</a>", "", out, flags=re.S)
+    return out
+
+
+OFFLINE_NAME = "The_Curious_CartPole_Offline.html"
+OFFLINE_HTML = build_offline_html(PAGE_MIN)
+(DOCS / OFFLINE_NAME).write_text(OFFLINE_HTML, encoding="utf-8")
+shutil.copy2(DOCS / OFFLINE_NAME, OUT / OFFLINE_NAME)
+
+_preview_total = sum(p.stat().st_size for p in OUT.glob("*_cartpole_demo.mp4"))
 print(
-    f"wrote {DOCS / 'index.html'} ({len(PAGE):,} chars, {len(PAGE.encode('utf-8')):,} bytes) | "
-    f"embedded MP4 {len(MP4_URI):,} chars + Shallow GIF {len(SHALLOW_GIF_URI):,} chars"
+    f"wrote {DOCS / 'index.html'} ({len(PAGE_MIN):,} chars, {len(PAGE_MIN.encode('utf-8')):,} bytes; "
+    f"minified from {len(PAGE):,}) | {len(PNG_NAMES)} lazy images | "
+    f"H.264 previews {_preview_total:,} B total"
+)
+print(
+    f"wrote {DOCS / OFFLINE_NAME} ({OFFLINE_HTML.encode('utf-8').__len__():,} bytes) | "
+    f"self-contained offline copy (all images, videos, PDF embedded; no network needed)"
 )
 print("best architecture:", best_arch, "| sweep auto pick: Exp", auto_best["exp"],
       "| fastest stable: Exp", best_stable_fast["exp"], "at ep", best_stable_fast["stable_195"])

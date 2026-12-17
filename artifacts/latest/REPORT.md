@@ -246,8 +246,9 @@ settles around ≈508 px (≈ +1.0 units); Wide stays close to the centre, endin
 at ≈387 px (≈ −0.1 units).  The separate H.264 MP4 (600×400, 50 fps, 10 s)
 shows a 500-step greedy rollout in the standard Gymnasium renderer from the
 earlier verified checkpoint.  The two primary demos (the MP4 and the Shallow
-GIF) are embedded directly on the live showcase, with Deep and Wide GIFs shown
-as well.
+GIF) are on the live showcase alongside the Deep and Wide GIFs; for fast page
+opening the showcase plays lightweight H.264 previews of the GIFs on demand
+while linking the byte-identical original GIF files for download.
 
 | Step | Shallow x (px) | Deep x (px) | Wide x (px) |
 |---:|---:|---:|---:|
