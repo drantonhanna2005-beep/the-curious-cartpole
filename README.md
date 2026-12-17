@@ -2,50 +2,82 @@
 
 # 🕹️ The Curious CartPole
 
-### A complete, verified Deep Q-Network that masters **CartPole-v1**
+### Double Deep Q-Network + Markovian reward shaping that masters **CartPole-v1**
 
 [![tests](https://github.com/drantonhanna2005-beep/the-curious-cartpole/actions/workflows/tests.yml/badge.svg)](https://github.com/drantonhanna2005-beep/the-curious-cartpole/actions/workflows/tests.yml)
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Gymnasium](https://img.shields.io/badge/Gymnasium-CartPole--v1-0B6E4F)](https://gymnasium.farama.org/)
 [![Tests](https://img.shields.io/badge/tests-86%2F86%20passed-brightgreen)](#-verification)
-[![Held-out](https://img.shields.io/badge/held--out%20return-500.0%20%C2%B1%200.0-059669)](#-results)
+[![Best validation](https://img.shields.io/badge/best%20validation-500.0%20%C2%B7%20all%203-059669)](#-latest-canonical-results-notebook)
+[![Evaluation](https://img.shields.io/badge/best--checkpoint%20eval-500.00-2563eb)](#-latest-canonical-results-notebook)
+[![Notebook outputs](https://img.shields.io/badge/notebook%20outputs-16%2F16%20verified-4f46e5)](#-verification)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 **Computational Cognitive Science · Fall 2026 · Prof. Alaa E. Abdel-Hakim**
 
-[🔴 Live showcase](https://drantonhanna2005-beep.github.io/the-curious-cartpole/) · [📊 Final report](artifacts/final_verified/REPORT.md) · [🧪 Tests](#-verification) · [🚀 Quickstart](#-quickstart)
+[🔴 Live showcase](https://drantonhanna2005-beep.github.io/the-curious-cartpole/) · [📄 Corrected report (PDF)](docs/assets/CartPole_DDQN_Report.pdf) · [📓 Notebook](Project_Cognetive.ipynb) · [🧪 Tests](#-verification) · [🚀 Quickstart](#-quickstart)
 
 </div>
 
 ---
+
+## 🆕 Latest update — Double DQN + Reward Shaping (canonical notebook run)
+
+The latest version of the project lives in [`Project_Cognetive.ipynb`](Project_Cognetive.ipynb) (23 cells: 22 code + 1 Markdown report cell, 16 embedded image/GIF outputs). The notebook is preserved unchanged; its raw outputs were extracted to [`Project_Cognetive_extracted/`](Project_Cognetive_extracted/) and hash-verified 16/16 against the notebook.
+
+### The two required demos
 
 <div align="center">
 
-![The trained agent balancing the pole for a full 500 steps](artifacts/final_verified/cartpole_demo.gif)
+**Demo 1 — H.264 MP4** · 600×400 · 50 fps · 10 s · 500-step greedy rollout
 
-*Greedy rollout from reset seed 900 — the agent balances the pole for the full 500-step horizon.*
+[![MP4 demo — poster frame at step 250](artifacts/latest/mp4_demo_poster.png)](docs/assets/video/cartpole_demo.mp4)
 
-▶ **[Higher-quality MP4](artifacts/final_verified/cartpole_demo.mp4)** · 🎬 [Watch it embedded on the live showcase](https://drantonhanna2005-beep.github.io/the-curious-cartpole/)
+**[▶ Watch the MP4](docs/assets/video/cartpole_demo.mp4)** · standalone file: `docs/assets/video/cartpole_demo.mp4` (103,183 bytes) · also `artifacts/latest/cartpole_demo.mp4` and `artifacts/final_verified/cartpole_demo.mp4`
+
+**Demo 2 — Shallow DQN evaluation GIF** · 800×450 · 500 frames × 40 ms · `BALANCING` through step 500
+
+![Shallow DQN evaluation GIF](docs/assets/video/shallow_cartpole_demo.gif)
 
 </div>
 
----
+Both videos are **embedded directly inside `docs/index.html` as base64 data URIs** (the page works offline), and both are also committed as standalone files under `docs/assets/video/` and `artifacts/latest/`. The Deep and Wide evaluation GIFs are included too (lazy-loaded from `docs/assets/video/`).
 
-## 📌 Results at a glance
+### What changed
 
-| Metric | Value |
-|---|---|
-| **Held-out return (30 unseen episodes)** | **500.0 ± 0.0** |
-| **Perfect episodes (500/500)** | **30 / 30** |
-| Internal test (20 unseen seeds) | **500.0 ± 0.0**, 20/20 perfect |
-| Best validation (greedy, episode 250) | **500.0** |
-| Network | `4 → 128 → ReLU → 128 → ReLU → 2` (17,410 params) |
-| Random-agent baseline | ≈ 20.9 |
-| Training time (CPU) | ≈ 87 s |
-| Test status | ✅ **Solved** (threshold = 475) |
+| Cell | Change | Details |
+|---|---|---|
+| **Cell 6** — `train_batch` | Vanilla DQN → **Double DQN** | Online network selects `best_actions = q_network(next_states).argmax(dim=1, keepdim=True)`; target network evaluates `target_network(next_states).gather(1, best_actions)`. Smooth L1 loss, Adam, gradient clipping at 1.0. |
+| **Cell 9** — `train_episode` | **Markovian reward shaping** | Shaped reward from the **next state** `s′`: `r_shaped = r − 0.12·|ẋ − v_target| − 0.35·|θ| − 0.05·|θ̇|`, `v_target = 0.85·d`, with `d = −1` if `x > 1.7`, `+1` if `x < −1.7`, else `+1` if `ẋ ≥ 0` else `−1`. The shaped reward is stored in the replay buffer; every reported training, validation and evaluation return uses the **true unshaped environment reward**. `TrainingConfig` defaults in Cell 9 remain `lr=5e-4, buffer_capacity=10000, epsilon_decay=200.0, target_update_freq=1000, val_freq=50`. |
+| **Cell 12** — canonical config | **New tuned configuration** | `episodes=500`, `lr 1e-4 → 3e-4`, `buffer_capacity 10,000 → 50,000`, `epsilon_decay 200.0 → 150.0`, `target_update_freq 1000 → 500` (environment steps), `val_freq 50 → 25`, `val_episodes=20`, `seed=144`, validation seeds 10000–10019. |
 
-> A random policy dies after ~21 steps. The published agent survives the full 500-step cap on **every** held-out episode, with zero variance across seeds.
+### Latest canonical results (notebook)
+
+| Architecture | Class & layers | Params | Best validation | Checkpoints at 500 | Final 20-ep train avg | Best-checkpoint 3-ep greedy eval |
+|---|---|---:|---:|---|---:|---|
+| **Shallow** | `DQN` · 4 → 128 → ReLU → 128 → ReLU → 2 | 17,410 | **500.0** | 425, 450, 475 | **198.6** | **500.00** (500, 500, 500) |
+| **Deep** | `DeepDQN` · 4 → 256 → ReLU → 128 → ReLU → 64 → ReLU → 2 | 42,562 | **500.0** | 375, 400, 425, 450, 475, 500 | **500.0** | **500.00** (500, 500, 500) |
+| **Wide** | `WideDQN` · 4 → 512 → ReLU → 2 | 3,586 | **500.0** | 200, 225, 250, 425, 450, 500 | **500.0** | **500.00** (500, 500, 500) |
+
+> **Selection rule.** Cell 18 computes `best_name = max(results, key=lambda k: results[k]["best_val_reward"])`. All three architectures tie at **500.0**, so Python returns the first key — **Shallow**. This is a deterministic tie-break, not architectural dominance. All three saved best checkpoints score **500.00** on the 3-episode greedy evaluation (seeds 144–146).
+
+- **Random baseline (Cell 1, 10 seeded episodes, seed 144):** mean **25.90**, max 67.0, min 11.0, std 16.81.
+- **Recorded GIF trajectories** (cyan cart-headlight x-position in pixels; centre 400 px, 105 px = 1 unit):
+  - **Shallow:** 403 px → 171 px (≈ −2.18 units, left side) — smooth transit, then holds station. It settles beyond the shaping's ±1.7 reversal point but stays inside the ±2.4 termination limit.
+  - **Deep:** 403 px → 508 px (≈ +1.03 units, right side), settling after step ≈100.
+  - **Wide:** 403 px → 387 px (≈ −0.13 units), staying near the centre.
+  - All three GIFs show `BALANCING` through step 500.
+
+### Hyperparameter sweep (Cell 11 / Cell 20)
+
+27 configurations × 200 episodes each: `lr ∈ {1e-2, 1e-3, 1e-4}` × `hidden ∈ {64, 128, 256}` × `buffer ∈ {1,000, 10,000, 50,000}`, seed 144, ε decay 200, target update 1000, validation every 50 episodes (20 episodes).
+
+- **Learning rate dominates.** Mean best validation: `1e-2` → **211.11**, `1e-3` → **345.09**, `1e-4` → **498.93**. All **7** stable-convergence runs (20 consecutive episodes with mean > 195) use `lr = 1e-4`. At `1e-2` only 1 of 9 runs reaches a single 500.0 checkpoint.
+- **Ties and automatic arg-max.** Nine runs reach best validation 500.0: Experiments **7, 11, 12, 19, 20, 21, 22, 24, 26**. `max(..., key=best_val)` returns **Experiment 7** (`lr=0.01, hidden=256, buffer=1000`) purely as the first tie; that run has no stable convergence and ends at a final average of 79.60.
+- **Fastest stable convergence.** **Experiment 20** (`lr=1e-4, hidden=64, buffer=10,000`, best val 500.0, final avg 223.15) becomes stable at episode **179**. **Experiment 19** (`lr=1e-4, hidden=64, buffer=1,000`) has the highest final 20-episode average in the sweep (**240.05**, stable at episode 182).
+- **Hidden size.** Within `lr=1e-4`, 64-unit networks pass the stability test at episodes 179, 182 and 186; 128-unit at 184, 198 and 199; 256-unit only once (182, Experiment 25). Mean best validation across all runs: 64 → **381.51**, 128 → **319.62**, 256 → **353.99**.
+- **Buffer saturation.** 10,000 and 50,000 buffers give identical results for all six `1e-2`/`1e-3` configurations (6/9 pairs) because those runs collect fewer than 10,000 transitions in 200 episodes; they diverge only for the three `1e-4` runs. Mean best validation: 1,000 → **423.11**, 10,000 → **315.89**, 50,000 → **316.12**.
 
 ---
 
@@ -56,13 +88,34 @@ The whole project is rendered as a single, self-contained interactive page:
 **[➡️ Open the live showcase](https://drantonhanna2005-beep.github.io/the-curious-cartpole/)**  
 (source: [`docs/index.html`](docs/index.html))
 
-It contains the animated hero, KPI cards, training curves, policy map, live GIF,
-hyperparameter heatmap, architecture comparison, verification panel and a
-cognitive-science section — all images embedded, so it works offline and on
-GitHub Pages with **no build step**.
+Tabs: **Overview · Training · Demo · Architectures · Sweep & Analysis · Code · Report · Verification · Cognitive Science · Reproduce**.
 
-Enable Pages: **Settings → Pages → Source: `main` / folder `/docs`** →
-the site goes live at `https://<username>.github.io/<repo>/`.
+- The **MP4** and the **Shallow GIF** are embedded as base64 data URIs; Deep and Wide GIFs are lazy-loaded from `docs/assets/video/`.
+- Every number, table and code cell on the page is generated by [`build_site.py`](build_site.py) directly from the recorded outputs of `Project_Cognetive.ipynb` at build time.
+- The **Report** tab previews and downloads the corrected A4 report (`docs/assets/CartPole_DDQN_Report.pdf`, 13 pages, 1.1 MB) and its Markdown source (`docs/assets/REPORT.md`). The original attached draft is preserved as `docs/assets/original_draft_superseded.pdf`.
+- Enable Pages: **Settings → Pages → Source: `main` / folder `/docs`**.
+
+---
+
+## 🧾 Corrected report & accuracy notes
+
+The attached draft PDF (`1_4978743617284737232_261217_001859.pdf`) supplied the structure and qualitative background (introduction, background, methodology, analysis, limitations, cognitive-neuroscience mapping), but its result tables came from an earlier run. The generated report **merges that structure with the latest notebook numbers and supersedes where they differ**:
+
+| Item | Old draft / notebook leftover | Corrected value (recorded notebook outputs) |
+|---|---|---|
+| Cell 22 Shallow result placeholders | `[ضع القيمة الجديدة من Cell 12]`, `[القيمة]` | **500.0** best validation / **198.6** final 20-ep train avg |
+| Cell 22 Wide placeholders | placeholders | **500.0** / **500.0** |
+| Cell 22 Deep placeholders | placeholders | **500.0** / **500.0** |
+| Draft architecture table | Wide 479.1, Deep 251.4, Deep eval 278.33 | All three **500.0** best val · **500.00** eval (500, 500, 500) |
+| Draft sweep statement | 64-unit networks converged at episodes 170–173; `1e-2` best val 12.65–93.90 | Fastest stable convergence is **episode 179** (Experiment 20: `lr=1e-4, hidden=64, buffer=10,000`); `1e-2` best val ranges 109.35–500.0 |
+| Cell 22 demo sentence | steps 1–480+ | Measured GIF frames: 500 frames, `BALANCING` through step **500**; Shallow ends ≈171 px (−2.18 units) |
+| Cell 21 exploration plot | Hard-coded earlier validation list + ε decay 200 | Replaced by a plot generated from the Cell 12 Shallow log with decay **150**; legacy Cell 21 figure kept for provenance only |
+
+The original notebook Markdown cell **Cell 22 is not edited** — the notebook file stays byte-for-byte as recorded. The corrections live in the generated report and site.
+
+The original PDF is preserved unchanged at [`1_4978743617284737232_261217_001859.pdf`](1_4978743617284737232_261217_001859.pdf) and on the site as [`docs/assets/original_draft_superseded.pdf`](docs/assets/original_draft_superseded.pdf).
+
+**Downloads:** [📄 Corrected PDF report](docs/assets/CartPole_DDQN_Report.pdf) · [📝 Corrected Markdown report](docs/assets/REPORT.md) · [🧮 Parsed notebook results JSON](docs/assets/notebook_results.json)
 
 ---
 
@@ -70,36 +123,38 @@ the site goes live at `https://<username>.github.io/<repo>/`.
 
 CartPole-v1 is the classic inverted-pendulum control task:
 
-- **State (4 continuous values):** cart position, cart velocity, pole angle, pole angular velocity
+- **State (4 continuous values):** cart position `x`, cart velocity `ẋ`, pole angle `θ`, pole angular velocity `θ̇`
 - **Actions:** `0` = push left, `1` = push right
 - **Reward:** `+1` per step the pole stays upright
-- **Episode end:** pole falls, cart leaves the track, or the **500-step** time limit (truncation)
+- **Episode end:** pole falls beyond ±12° (±0.2095 rad), cart leaves ±2.4, or the **500-step** time limit (truncation); solved threshold 475.0
 
-The agent is a **model-free Deep Q-Network** trained with:
+The canonical agent is a **model-free Double Deep Q-Network** trained with:
 
-- 🧪 **Experience replay** (capacity 10,000)
-- 🎯 **Frozen target network** (hard update every 10 episodes)
-- 📐 **Bellman TD target** `y = r + γ·maxₐ' Q_target(s',a')·(1 − done)`
-- 🌫️ **ε-greedy exploration** annealed 1.0 → 0.01
-- ✂️ **Gradient clipping** + Adam
+- 🧪 **Experience replay** — 50,000-transition circular NumPy buffer, batch 64
+- 🎯 **Frozen target network** — hard update every **500 environment steps**
+- 📐 **Double DQN target** — `y = r_shaped + γ·(1 − terminated)·Q_target(s′, arg max_{a′} Q_online(s′, a′))`, γ = 0.99
+- 🧭 **Markovian reward shaping** — smooth horizontal motion + pole stability terms (Cell 9); true reward reported everywhere
+- 🌫️ **ε-greedy exploration** — 1.0 → 0.01, exponential decay 150.0
+- 🎓 **Adam (lr 3e-4) + Smooth L1 loss + gradient clipping (1.0)**
+- ✅ **Greedy validation every 25 episodes** on 20 held-out seeds 10000–10019; best checkpoint saved and reloaded for evaluation
 
 ### Critical correctness detail: truncation ≠ termination
 
 The replay buffer stores `done = terminated` **only**. The 500-step time-limit
-truncation is *not* a terminal state, so the value bootstrap is preserved across
-the cap. This is enforced in `train_dqn.py` and covered by a regression test.
+truncation is *not* a terminal state, so value bootstrapping survives the cap.
+This is enforced in the notebook's Cells 6 and 9 and in the tested repository modules (`train_dqn.py`), with regression tests.
 
 ```mermaid
 flowchart LR
-    E[Environment<br/>CartPole-v1] --> B[Replay Buffer<br/>10,000 transitions]
+    E[Environment<br/>CartPole-v1] --> RS[Reward shaping<br/>Cell 9 · next state s′]
+    RS --> B[Replay buffer<br/>50,000 transitions]
     B --> S[Sample batch<br/>64 transitions]
-    S --> Q[Online Q-network<br/>4→128→128→2]
-    S --> T[Frozen target Q-network]
-    Q --> L[Bellman TD loss]
-    T --> L
-    L --> O[Adam + grad clipping]
+    S --> Q[Online Q-network<br/>arg max a′]
+    S --> T[Target Q-network<br/>hard update / 500 env steps]
+    Q --> D[Double DQN target<br/>Smooth L1 loss]
+    T --> D
+    D --> O[Adam + grad clipping]
     O --> Q
-    T -. hard update every 10 eps .-> Q
 ```
 
 ---
@@ -108,23 +163,28 @@ flowchart LR
 
 ```
 .
-├── run_project.py              # End-to-end Stages 1–5 (train, evaluate, plots, report)
-├── train_dqn.py                # Training loop + save/load (integrates team modules)
-├── dqn.py                      # Q-network + ε-greedy action selection
-├── replay_buffer.py            # Circular experience replay buffer
-├── train_batch.py              # Bellman target + one optimization step
-├── target_validation.py        # Target networks, greedy validation, model selection
-├── build_site.py               # Builds the self-contained docs/index.html showcase
-├── seed_search.py              # Deterministic seed/config search utility
-├── stage5_sweep_fast.py        # Fast hyperparameter sweep + heatmap
-├── test_*.py                   # 59 unit / integration tests
-├── requirements.txt
+├── Project_Cognetive.ipynb          # ⭐ canonical latest notebook (23 cells, all outputs embedded)
+├── Project_Cognetive_extracted/     # Full Markdown/TXT extraction + outputs/ (16 hash-verified images/GIFs)
+├── build_site.py                    # Builds artifacts/latest, corrected report PDF and docs/index.html from the notebook
 ├── docs/
-│   └── index.html              # GitHub-Pages-ready interactive showcase
+│   ├── index.html                   # GitHub-Pages-ready showcase (MP4 + Shallow GIF embedded as data URIs)
+│   └── assets/
+│       ├── img/                     # Notebook figures + generated summary/exploration charts
+│       ├── video/                   # cartpole_demo.mp4 + shallow/deep/wide GIFs
+│       ├── CartPole_DDQN_Report.pdf # Corrected report
+│       ├── REPORT.md                # Corrected report source
+│       ├── notebook_results.json    # Every parsed number from the notebook
+│       └── original_draft_superseded.pdf
 ├── artifacts/
-│   └── final_verified/         # ⭐ canonical solved run (model, plots, GIF, report)
-├── Abdullah_Stage4/            # Stage 4 package (visualization, executed notebook)
-└── Anton_Architecture_Comparison/  # Stage 5 package (3 architectures, notebook, tests)
+│   ├── latest/                      # Latest plots, GIFs, MP4, JSON, REPORT.md, report.html, corrected PDF
+│   └── final_verified/              # 🗄️ archive: earlier verified Vanilla-DQN run (source of the MP4 demo)
+├── 1_4978743617284737232_261217_001859.pdf  # Original attached draft PDF (preserved unchanged)
+├── run_project.py                   # Legacy Stages 1–5 pipeline (tested)
+├── train_dqn.py · dqn.py · replay_buffer.py · train_batch.py · target_validation.py
+├── test_*.py                        # 59 unit / integration tests
+├── seed_search.py · stage5_sweep_fast.py
+├── Abdullah_Stage4/                 # 🗄️ archive: Stage 4 visualization package
+└── Anton_Architecture_Comparison/   # 🗄️ archive: Stage 5.2 architecture package (27 tests)
 ```
 
 ---
@@ -132,7 +192,7 @@ flowchart LR
 ## 🚀 Quickstart
 
 ```bash
-git clone https://github.com/<your-username>/the-curious-cartpole.git
+git clone https://github.com/drantonhanna2005-beep/the-curious-cartpole.git
 cd the-curious-cartpole
 
 python -m venv .venv
@@ -142,42 +202,40 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-### Reproduce the published solved run
+### Open the canonical notebook
 
 ```bash
-python run_project.py \
-  --episodes 500 --seed 42 --lr 0.01 --hidden-dim 128 \
-  --epsilon-decay 200 --val-interval 50 \
-  --out artifacts/final_verified --skip-sweep
+jupyter lab Project_Cognetive.ipynb
 ```
 
-This writes the model, training curves, policy map, demo GIF, held-out CSV,
-`summary.json` and `REPORT.md` into `artifacts/final_verified/`.
+The notebook contains the full pipeline: environment & random baseline (Cell 1), replay buffer (Cell 2), architectures (Cells 4–5), Double DQN `train_batch` (Cell 6), target/validation utilities (Cell 8), reward shaping + training loop (Cell 9), sweep (Cell 11), canonical three-architecture training (Cell 12), comparison curves (Cell 13), custom renderer (Cell 14), plotting & policy maps (Cells 15–16), evaluation/GIF recording (Cells 17–19), sweep heatmaps (Cell 20), exploration figure (Cell 21) and report markdown (Cell 22).
 
-### Run the full Stage 1–5 pipeline (including the hyperparameter sweep)
+### Rebuild the showcase, latest artifacts and corrected report
 
 ```bash
-python run_project.py --out artifacts/project_run
+python build_site.py
 ```
 
-### Rebuild the browser showcase
+This verifies 16/16 extracted outputs against the notebook, copies assets to `artifacts/latest/` and `docs/assets/`, generates the summary/exploration charts, writes the corrected `REPORT.md` / `report.html` / `CartPole_DDQN_Report.pdf` (PDF via headless Chrome/Edge) and writes `docs/index.html` with the MP4 and Shallow GIF embedded as data URIs.
+
+### Run the repository test suites
 
 ```bash
-python build_site.py        # writes docs/index.html
+python -m pytest test_replay_buffer.py test_dqn.py test_train_batch.py ^
+  test_target_validation.py test_integration.py ^
+  Anton_Architecture_Comparison/test_architectures.py -q
+```
+
+### Reproduce the earlier verified Vanilla-DQN run (archive)
+
+```bash
+python run_project.py --episodes 500 --seed 42 --lr 0.01 --hidden-dim 128 ^
+  --epsilon-decay 200 --val-interval 50 --out artifacts/repro_legacy --skip-sweep
 ```
 
 ---
 
 ## 🧪 Verification
-
-```bash
-# Core modules: replay buffer, DQN, Bellman step, target/validation, integration
-python -m pytest test_replay_buffer.py test_dqn.py test_train_batch.py \
-                 test_target_validation.py test_integration.py -q
-
-# Architecture comparison package
-python -m pytest Anton_Architecture_Comparison/test_architectures.py -q
-```
 
 | Suite | Owner | Tests | Result |
 |---|---|---:|---|
@@ -186,95 +244,76 @@ python -m pytest Anton_Architecture_Comparison/test_architectures.py -q
 | Bellman target & optimization | Miran | 4 | ✅ PASS |
 | Target network & validation | Ali | 13 | ✅ PASS |
 | End-to-end integration | this build | 5 | ✅ PASS |
-| Architecture comparison | Anton | 27 | ✅ PASS |
+| Architecture comparison package | Anton | 27 | ✅ PASS |
 | **Total** | | **86** | ✅ **ALL PASS** |
 
-Both notebooks (`Abdullah_Stage4`, `Anton_Stage5_Architecture`) execute with
-**0 errors** under `nbclient`, and the saved checkpoints were independently
-re-evaluated on unseen seeds.
+Additional checks performed for the latest update:
 
-### Audit findings fixed in this build
+- **16/16 notebook image outputs** (12 PNG + 4 GIF) extracted to `Project_Cognetive_extracted/outputs/` and SHA-256–matched against the base64 outputs inside `Project_Cognetive.ipynb`.
+- **Stream outputs parsed** at build time: Cell 1 random baseline, Cell 5 parameter counts, all 27 Cell 11 sweep experiments, all 20 validation checkpoints × 3 architectures in Cell 12, Cell 18 evaluation results.
+- **Both required videos** present in `docs/index.html` as data URIs and as standalone files under `docs/assets/video/`.
+- **Shallow GIF duplicate** confirmed byte-identical between notebook Cell 18 (`cell18_out01.gif`) and Cell 19 (`cell19_out03.gif`), 7,257,715 bytes each.
+- **PDF report** built at A4, 13 pages, with all figures and tables.
 
-- **Missing `target_validation.py`** — implemented; 13 tests now pass.
-- **RNG leak in greedy evaluation** — `DQN.act(ε=0)` no longer draws random numbers, so validation cannot perturb the training trajectory.
-- **Stray checkpoint when `checkpoint_path=None`** — best weights stay in memory instead of writing a stale `best_cartpole_dqn.pth`.
-- **Truncation treated as termination** — the pipeline stores `done = terminated` only.
-- **Validation/test leakage** — validation uses seeds `10000+`, test uses unseen `20000+` / `30000+`.
+The earlier audit fixes remain in place (missing `target_validation.py` implemented, greedy evaluation draws no RNG, no stray checkpoint when `checkpoint_path=None`, truncation stored as non-terminal, validation/test seed separation).
 
 ---
 
-## 📊 Results
+## 🗄️ Archive — earlier verified work preserved
 
-### Training dynamics
+These packages are kept unchanged for provenance. Their numbers belong to earlier setups and are **not** the canonical latest results above.
 
-![Training curves: reward, greedy validation, TD loss, epsilon schedule](artifacts/final_verified/training_curves.png)
+### Earlier verified Vanilla-DQN run (`artifacts/final_verified/`)
 
-- Training reward stays noisy because ε is still ≈ 0.11 at the end — that is expected.
-- **Greedy validation** (ε = 0, fixed seeds) spikes to **500** at episode 250 and again at 499.
-- TD loss is stable on a log scale; the target network keeps bootstrapping bounded.
+- 500-episode run, seed 42, lr 0.01, hidden 128, buffer 10,000, target update every 10 episodes, ε decay 200.
+- Best validation **500.0** at episode 250; held-out return **500.0 ± 0.0** on **30/30** unseen episodes; internal test 20/20 perfect; random baseline ≈ 20.9; CPU training time ≈ 87 s.
+- Source of the preserved H.264 MP4 demo (`cartpole_demo.mp4`, 600×400, 50 fps, 10 s).
 
-### Greedy policy slice
+### Stage 5.1 — earlier fast hyperparameter sweep
 
-![Policy map over cart position × pole angle](artifacts/final_verified/policy_map.png)
+![Legacy hyperparameter heatmap](artifacts/final_verified/stage5_hyperparameter_heatmap.png)
 
-Cart position × pole angle with both velocities fixed at zero. The decision
-boundary is a diagonal: the agent pushes in the direction that will bring the
-pole back toward vertical.
+Fast verification sweep (60 episodes per point, seed 43) from the earlier pipeline. It is superseded by the 27-run × 200-episode Cell 11 sweep in the notebook.
 
-### Stage 5.1 — hyperparameter sweep
+### Stage 5.2 — earlier architecture comparison (`Anton_Architecture_Comparison/`)
 
-![Hyperparameter heatmap](artifacts/final_verified/stage5_hyperparameter_heatmap.png)
+3 seeds × 350 episodes under the earlier configuration (27 tests):
 
-Fast verification sweep (60 episodes per point, seed 43). It shows the expected
-shape: too-small learning rates barely learn, and capacity helps once the
-learning rate is sane. The **final agent is the separate 500-episode run** above.
-
-### Stage 5.2 — architecture comparison
-
-![Architecture learning curves](Anton_Architecture_Comparison/artifacts/architecture_learning_curves.png)
-
-![Architecture summary comparison](Anton_Architecture_Comparison/artifacts/architecture_summary_comparison.png)
-
-| Architecture | Layers | Params | Final eval (Seed Mean ± Std) | Best val |
+| Architecture | Layers | Params | Final eval (seed mean ± std) | Best val |
 |---|---|---:|---:|---:|
 | Shallow | 4 → 128 → 128 → 2 | 17,410 | 309.15 ± 139.43 | 302.07 |
 | **Deep** | 4 → 256 → 128 → 64 → 2 | 42,562 | **499.78 ± 0.31** | **500.00** |
 | Wide | 4 → 512 → 2 | 3,586 | 372.10 ± 122.50 | 402.17 |
 
-Deep wins on final performance and cross-seed stability; Wide is cheapest but less consistent across seeds.
-Independent re-evaluation of the validation-selected checkpoints on **10 unseen episodes (seeds 30000–30009)**:
-Deep (seed 42) **500.0 (10/10)**, Wide (seed 123) **500.0 (10/10)**, Shallow (seed 123) **500.0 (10/10)**.
+Under that earlier setup Deep was the most stable architecture; under the latest Cell 12 Double DQN + reward-shaping configuration all three reach 500.0 best validation and 500.00 evaluation, and Shallow is selected only by the `max` tie-break.
 
-### Stage 4 — Abdullah's visualization package
+### Stage 4 — visualization package (`Abdullah_Stage4/`)
 
-![Abdullah training curves](Abdullah_Stage4/artifacts/training_curves.png)
-
-![Abdullah policy](Abdullah_Stage4/artifacts/policy.png)
-
-Reproduced exactly: **490.6 / 500** mean over 30 episodes, **29/30** perfect, demo GIF **500/500**.
+Reproduced **490.6 / 500** mean over 30 episodes, **29/30** perfect, demo GIF **500/500**.
 
 ---
 
 ## 🔬 Cognitive-science connections
 
-| DQN mechanism | Cognitive analogue |
+| DQN mechanism | Cognitive / neural parallel |
 |---|---|
-| TD error `δ = y − Q(s,a)` | Phasic dopamine prediction error (basal ganglia) |
-| Experience replay | Hippocampal replay / memory consolidation during rest |
-| ε-greedy annealing | Curiosity-driven exploration vs. habitual exploitation |
-| Q-values | Expected outcome value represented in orbitofrontal cortex |
-| Model-free control | Cached habitual policy (dorsal striatum) |
-| Deeper hierarchy | Compositional, abstract state features (prefrontal cortex) |
+| TD error `δ = y − Q(s,a)` | Phasic dopamine reward-prediction error (VTA/SNc) — bursts for unexpected rewards, dips for omitted ones |
+| Experience replay | Hippocampal replay and consolidation (sharp-wave ripples, including reverse replay) |
+| ε-greedy annealing | Prefrontal curiosity/uncertainty exploration shifting toward dorsal-striatum habit |
+| `arg max_a Q(s,a)` | Orbitofrontal cortex expected-value comparison before choice |
+| Model-free Q-learning | Habitual control in the basal ganglia vs. model-based prefrontal planning |
+| Reward shaping (Cell 9) | Motivational prior / goal specification: changes what the agent is motivated to do (smooth motion, upright pole), while true environment reward remains the yardstick |
 
 ---
 
 ## 🧾 Reproducibility notes
 
-- `numpy`, `torch`, the replay buffer and every environment reset are seeded.
+- `numpy`, `torch`, the replay buffer and every environment reset are seeded (`seed=144`); each training episode resets with `seed = 144 + episode`; validation uses fixed seeds 10000–10019; final evaluation uses seeds 144–146.
 - Greedy validation (`ε = 0`) draws **no** random numbers.
-- CPU BLAS is pinned to one thread (`torch.set_num_threads(1)`) for bit-for-bit repeatability.
-- Save/load round-trip is **bit-exact**: same weights, same outputs, same held-out returns.
-- Model selection never sees test data.
+- CPU BLAS is pinned to one thread (`torch.set_num_threads(1)`) for bit-for-bit repeatability in the tested modules.
+- Save/load round-trip is **bit-exact** in the tested modules.
+- Model selection uses validation only; reported final evaluation uses the reloaded best validation checkpoint.
+- Every number on the site, in `notebook_results.json` and in the corrected report is parsed from the recorded notebook outputs at build time.
 
 ---
 
@@ -287,16 +326,20 @@ Reproduced exactly: **490.6 / 500** mean over 30 episodes, **29/30** perfect, de
 | **Miran Nageh** | Bellman target & optimization step |
 | **Ali** | Target network & greedy validation |
 | **Abdullah** | Visualization & policy analysis (Stage 4) |
-| **Anton Hanna** | Architecture comparison (Stage 5), integration, verification |
+| **Anton Hanna** | Architecture comparison (Stage 5), integration, verification, final notebook update (Double DQN, reward shaping, tuned Cell 12), corrected report & showcase |
 
 ---
 
 ## 🌍 نظرة سريعة بالعربية
 
-> **The Curious CartPole** مشروع شبكة عصبية عميقة (DQN) تتعلّم موازنة العمود
-> في بيئة `CartPole-v1`. النموذج المُسلَّم يحقّق **500/500** على **30 حلقة اختبار
-> غير مرئية** بدون أي انحراف، واجتازت **86/86** اختبارًا. الصفحة التفاعلية
-> `docs/index.html` تعرض كل الرسوم والـ GIF والتقارير في المتصفح مباشرة.
+> **The Curious CartPole** مشروع تعلّم معزّز عميق (Double DQN) مع **تشكيل مكافآت (Reward Shaping)** يوازن العمود في بيئة `CartPole-v1`. النسخة النهائية في `Project_Cognetive.ipynb`:
+> - **Cell 6:** هدف Double DQN (الشبكة Online تختار الإجراء والشبكة الهدف تُقيّمه).
+> - **Cell 9:** تشكيل المكافأة لتشجيع الحركة الأفقية السلسة وثبات العمود، مع الإبقاء على المكافأة الحقيقية لكل النتائج المُعلنة.
+> - **Cell 12:** الإعدادات الجديدة `lr=3e-4`، `buffer=50,000`، `epsilon_decay=150`، `target_update_freq=500`، `val_freq=25`.
+>
+> **النتائج:** Shallow (17,410 معامل) وDeep (42,562) وWide (3,586) حققوا جميعًا أفضل تحقق **500.0** وتقييم **500.00** (500، 500، 500)؛ ويُختار Shallow بقاعدة `max` عند التعادل. متوسط التدريب النهائي لآخر 20 حلقة: **198.6** لـShallow و**500.0** لكل من Deep وWide. أفضل تحويل مستقر في المسح (27 تجربة) عند الحلقة **179** للتجربة 20 (`lr=1e-4, hidden=64, buffer=10,000`).
+>
+> **الفيديوهان:** فيديو MP4 وفيديو Shallow GIF مضمّنان داخل `docs/index.html` مباشرة، وموجودان أيضًا في `docs/assets/video/`. تقرير PDF المصحّح في `docs/assets/CartPole_DDQN_Report.pdf`. الصفحة التفاعلية: <https://drantonhanna2005-beep.github.io/the-curious-cartpole/>. اجتاز المشروع **86/86** اختبارًا.
 
 ---
 
